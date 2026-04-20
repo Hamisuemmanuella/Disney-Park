@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel='stylesheet' href='style.css'>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 <body>
 
@@ -605,29 +606,29 @@
           <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3937.8!2d7.3506!3d9.0765!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x104ddda07ee31065%3A0x582xc9kubwa!2sDisney+Park%2C+Kubwa!5e0!3m2!1sen!2sng!4v1699999999" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Disney Park Kubwa location map"></iframe>
         </div>
       </div>
-      <div class="form-card">
+      <form class="form-card" id="contactForm" action="https://formspree.io/f/xwvaqgdj" method="POST">
         <div class="form-title">Send Us a Message</div>
         <div class="form-row">
           <div class="form-group">
             <label for="fname">Full Name</label>
-            <input type="text" id="fname" placeholder="Your name">
+            <input type="text" id="fname" name="name" placeholder="Your name" required>
           </div>
           <div class="form-group">
             <label for="fphone">Phone Number</label>
-            <input type="tel" id="fphone" placeholder="08XXXXXXXXX">
+            <input type="tel" id="fphone" name="phone" placeholder="08XXXXXXXXX">
           </div>
         </div>
         <div class="form-group">
           <label for="femail">Email Address</label>
-          <input type="email" id="femail" placeholder="your@email.com">
+          <input type="email" id="femail" name="email" placeholder="your@email.com" required>
         </div>
         <div class="form-group">
           <label for="fmsg">Message</label>
-          <textarea id="fmsg" placeholder="Ask a question, make a booking enquiry, or just say hello..."></textarea>
+          <textarea id="fmsg" name="message" placeholder="Ask a question, make a booking enquiry, or just say hello..." required></textarea>
         </div>
-        <button class="form-submit" onclick="submitForm()">Send Message</button>
+        <button type="submit" class="form-submit" onclick="submitForm(event)">Send Message</button>
         <div class="form-note">We typically respond within a few hours. Or call us directly on <a href="tel:+2347065938343" style="color:var(--gold);">0706 593 8343</a>.</div>
-      </div>
+      </form>
     </div>
   </div>
 </section>
@@ -754,16 +755,18 @@ function orderItem(item){
   setTimeout(()=>{t.classList.remove('show');t.textContent='Message sent! We\'ll get back to you soon.';},3500);
 }
 // Form submit
-async function submitForm() {
+async function submitForm(event) {
+  if (event) event.preventDefault();
+  
+  const form = document.getElementById('contactForm');
   const n = document.getElementById('fname').value.trim();
   const p = document.getElementById('fphone').value.trim();
   const e = document.getElementById('femail').value.trim();
-  const s = document.getElementById('fsubject').value.trim();
   const m = document.getElementById('fmsg').value.trim();
   
   // Basic validation
-  if (!n || !e || !s || !m) {
-    alert('Please fill in all required fields (Name, Email, Subject, Message).');
+  if (!n || !e || !m) {
+    alert('Please fill in all required fields (Name, Email, Message).');
     return;
   }
 
@@ -773,35 +776,30 @@ async function submitForm() {
   submitBtn.disabled = true;
 
   try {
-    // Send a real request to the backend.
-    // If testing locally, ensure backend is running or deploy to staging and use that URL.
-    const response = await fetch('http://localhost:5000/api/contact', {
+    const response = await fetch(form.action, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      // Send the matching fields required by server.js models
-      body: JSON.stringify({ fullName: n, phone: p, email: e, subject: s, message: m })
+      body: new FormData(form),
+      headers: {
+        'Accept': 'application/json'
+      }
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Something went wrong');
+    if (response.ok) {
+      const t = document.getElementById('toast');
+      t.textContent = "Message sent! We'll get back to you soon.";
+      t.classList.add('show');
+      setTimeout(() => {
+        t.classList.remove('show');
+      }, 3500);
+      form.reset();
+    } else {
+      const data = await response.json();
+      if (data.errors) {
+        throw new Error(data.errors.map(err => err.message).join(', '));
+      } else {
+        throw new Error('Something went wrong. Please try again.');
+      }
     }
-
-    const t = document.getElementById('toast');
-    t.textContent = data.success || "Message sent! We'll get back to you soon.";
-    t.classList.add('show');
-    setTimeout(() => {
-      t.classList.remove('show');
-      setTimeout(()=> { t.textContent = "Message sent! We\\'ll get back to you soon."; }, 300);
-    }, 3500);
-
-    // Clear form
-    document.getElementById('fname').value = '';
-    document.getElementById('fphone').value = '';
-    document.getElementById('femail').value = '';
-    document.getElementById('fsubject').value = '';
-    document.getElementById('fmsg').value = '';
   } catch (error) {
     alert('Error: ' + error.message);
   } finally {
