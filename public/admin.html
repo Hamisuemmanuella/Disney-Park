@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard - Disney Park</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --dark: #0d0d0d;
+    --card: #151515;
+    --border: rgba(255,255,255,0.1);
+    --gold: #d4a017;
+    --text: #f0ede6;
+    --muted: #a09d96;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  h1 {
+    font-size: 1.8rem;
+    margin: 0;
+  }
+  h1 span {
+    color: var(--gold);
+  }
+  .login-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 2rem;
+    border-radius: 8px;
+    max-width: 400px;
+    margin: 5rem auto;
+    text-align: center;
+  }
+  .login-card input {
+    width: 100%;
+    padding: 0.8rem;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    color: white;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    font-family: inherit;
+  }
+  .btn {
+    background: var(--gold);
+    color: #0d0d0d;
+    border: none;
+    padding: 0.8rem 1.5rem;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    width: 100%;
+  }
+  .btn:hover {
+    opacity: 0.9;
+  }
+  .error {
+    color: #ff6b6b;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+    display: none;
+  }
+  .dashboard {
+    display: none;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: rgba(255,255,255,0.05);
+    color: var(--gold);
+    font-weight: 500;
+  }
+  td {
+    color: var(--muted);
+  }
+  .message-text {
+    max-width: 300px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="login-card" id="loginCard">
+    <h2>Admin Access</h2>
+    <p style="color:var(--muted); font-size:0.9rem; margin-bottom:1.5rem">Enter your secret key to view customer messages.</p>
+    <div id="loginError" class="error">Invalid Secret Key</div>
+    <input type="password" id="secretKey" placeholder="Enter Secret Key" onkeyup="if(event.key==='Enter') loadMessages()">
+    <button class="btn" onclick="loadMessages()">View Messages</button>
+  </div>
+
+  <div class="dashboard" id="dashboard">
+    <header>
+      <h1>Disney Park <span>Messages</span></h1>
+      <button class="btn" style="width:auto" onclick="logout()">Logout</button>
+    </header>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Name</th>
+            <th>Contact Info</th>
+            <th>Subject</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody id="messagesTableBody">
+          <!-- Messages will be injected here -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // NOTE: If you deploy the backend somewhere else, update this URL
+  const API_BASE_URL = 'http://localhost:5000';
+
+  async function loadMessages() {
+    const secretKey = document.getElementById('secretKey').value;
+    const errorEl = document.getElementById('loginError');
+    
+    if(!secretKey) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/messages`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${secretKey}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Unauthorized');
+      }
+
+      const messages = await response.json();
+      
+      // Setup the dashboard
+      document.getElementById('loginCard').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      errorEl.style.display = 'none';
+
+      const tbody = document.getElementById('messagesTableBody');
+      tbody.innerHTML = '';
+
+      if (messages.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center">No messages received yet.</td></tr>';
+        return;
+      }
+
+      messages.forEach(msg => {
+        const date = new Date(msg.timestamp).toLocaleString();
+        const tr = document.createElement('tr');
+        
+        const phoneHtml = msg.phone ? `<br><small>${msg.phone}</small>` : '';
+        
+        tr.innerHTML = `
+          <td style="white-space:nowrap">${date}</td>
+          <td style="color:var(--text); font-weight:bold">${msg.fullName}</td>
+          <td><a href="mailto:${msg.email}" style="color:#60a5fa">${msg.email}</a>${phoneHtml}</td>
+          <td style="color:var(--text)">${msg.subject}</td>
+          <td class="message-text">${msg.message}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+    } catch (error) {
+      errorEl.style.display = 'block';
+      errorEl.innerText = 'Failed to load. Incorrect Secret Key or Backend offline.';
+      console.error(error);
+    }
+  }
+
+  function logout() {
+    document.getElementById('secretKey').value = '';
+    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('loginCard').style.display = 'block';
+  }
+</script>
+</body>
+</html>
