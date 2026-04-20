@@ -1,5 +1,7 @@
 require('dotenv').config();
 const express = require('express');
+const path = require('path');
+
 const mongoose = require('mongoose');
 const cors = require('cors');
 const { rateLimit } = require('express-rate-limit');
@@ -16,6 +18,10 @@ mongoose.connect(process.env.MONGODB_URI)
 // Middleware
 app.use(cors());
 app.use(express.json()); // Parsing JSON bodies
+
+// Serve static files from the 'public' folder
+app.use(express.static(path.join(__dirname, 'public')));
+
 
 // Rate limiting for contact form
 const contactLimiter = rateLimit({
@@ -74,6 +80,12 @@ app.get('/api/messages', async (req, res) => {
     res.status(500).json({ error: 'Internal server error.' });
   }
 });
+
+// Serve index.html for all other routes
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
 
 // Start Server
 app.listen(PORT, () => {
